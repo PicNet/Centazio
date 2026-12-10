@@ -61,14 +61,12 @@ public class ComparingCtlRepository(AbstractCtlRepository repo1, AbstractCtlRepo
   }
 
   public override async Task<List<EntityChange>> GetEntityChanges(CoreEntityTypeName coretype, DateTime after) {
-    var result1 = await Invoke<List<EntityChange>>(repo1, nameof(GetEntityChanges), [coretype, after]);
-    var result2 = await Invoke<List<EntityChange>>(repo2, nameof(GetEntityChanges), [coretype, after]);
+    var (result1, result2) = (await repo1.GetEntityChanges(coretype, after), await repo2.GetEntityChanges(coretype, after));
     return ValidateAndReturn(result1, result2);
   }
 
   public override async Task<List<EntityChange>> GetEntityChanges(SystemName system, SystemEntityTypeName systype, DateTime after) {
-    var result1 = await Invoke<List<EntityChange>>(repo1, nameof(GetEntityChanges), [system, systype, after]);
-    var result2 = await Invoke<List<EntityChange>>(repo2, nameof(GetEntityChanges), [system, systype, after]);
+    var (result1, result2) = (await repo1.GetEntityChanges(system, systype, after), await repo2.GetEntityChanges(system, systype, after));
     return ValidateAndReturn(result1, result2);
   }
 
@@ -81,9 +79,9 @@ public class ComparingCtlRepository(AbstractCtlRepository repo1, AbstractCtlRepo
   }
   
   private async Task<T> Invoke<T>(AbstractCtlRepository repo, string method, object[] args, Type? generictype = null) {
-    var m = repo.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new Exception();
+    var m = repo.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new Exception($"method [{method}] not found on [{repo.GetType().Name}]");
     if (generictype is not null) m = m.MakeGenericMethod(generictype);
-    return await (Task<T>) (m.Invoke(repo1, args) ?? throw new Exception());
+    return await (Task<T>) (m.Invoke(repo, args) ?? throw new Exception($"method [{method}] on [{repo.GetType().Name}] returned null"));
   }
   
   private List<T> ValidateAndReturn<T>(List<T> a, List<T> b) {
