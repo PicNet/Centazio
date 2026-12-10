@@ -36,29 +36,17 @@ public class ComparingCtlRepository(AbstractCtlRepository repo1, AbstractCtlRepo
     return ValidateAndReturn(result1, result2);
   }
 
-  protected override async Task<List<Map.Created>> CreateMapImpl(SystemName system, CoreEntityTypeName coretype, List<Map.Created> tocreate) {
-    var result1 = await Invoke<List<Map.Created>>(repo1, nameof(CreateMapImpl), [system, coretype, tocreate.Select(m => m with {}).ToList()]);
-    var result2 = await Invoke<List<Map.Created>>(repo2, nameof(CreateMapImpl), [system, coretype, tocreate.Select(m => m with {}).ToList()]);
-    return ValidateAndReturn(result1, result2);
-  }
+  protected override Task<List<Map.Created>> CreateMapImpl(SystemName system, CoreEntityTypeName coretype, List<Map.Created> tocreate) => 
+      InvokeBoth<Map.Created>(nameof(CreateMapImpl), () => [system, coretype, tocreate.Select(m => m with {}).ToList()]);
 
-  protected override async Task<List<Map.Updated>> UpdateMapImpl(SystemName system, CoreEntityTypeName coretype, List<Map.Updated> toupdate) {
-    var result1 = await Invoke<List<Map.Updated>>(repo1, nameof(UpdateMapImpl), [system, coretype, toupdate.Select(m => m with {}).ToList()]);
-    var result2 = await Invoke<List<Map.Updated>>(repo2, nameof(UpdateMapImpl), [system, coretype, toupdate.Select(m => m with {}).ToList()]);
-    return ValidateAndReturn(result1, result2);
-  }
+  protected override Task<List<Map.Updated>> UpdateMapImpl(SystemName system, CoreEntityTypeName coretype, List<Map.Updated> toupdate) => 
+      InvokeBoth<Map.Updated>(nameof(UpdateMapImpl), () => [system, coretype, toupdate.Select(m => m with {}).ToList()]);
 
-  protected override async Task<List<Map.CoreToSysMap>> GetExistingMapsByIds<V>(SystemName system, CoreEntityTypeName coretype, List<V> ids) {
-    var result1 = await Invoke<List<Map.CoreToSysMap>>(repo1, nameof(GetExistingMapsByIds), [system, coretype, ids], typeof(V));
-    var result2 = await Invoke<List<Map.CoreToSysMap>>(repo2, nameof(GetExistingMapsByIds), [system, coretype, ids], typeof(V));
-    return ValidateAndReturn(result1, result2);
-  }
+  protected override Task<List<Map.CoreToSysMap>> GetExistingMapsByIds<V>(SystemName system, CoreEntityTypeName coretype, List<V> ids) => 
+      InvokeBoth<Map.CoreToSysMap>(nameof(GetExistingMapsByIds), () => [system, coretype, ids], typeof(V));
 
-  protected override async Task<List<EntityChange>> SaveEntityChangesImpl(List<EntityChange> batch) {
-    var result1 = await Invoke<List<EntityChange>>(repo1, nameof(SaveEntityChangesImpl), [batch]);
-    var result2 = await Invoke<List<EntityChange>>(repo2, nameof(SaveEntityChangesImpl), [batch]);
-    return ValidateAndReturn(result1, result2);
-  }
+  protected override Task<List<EntityChange>> SaveEntityChangesImpl(List<EntityChange> batch) => 
+      InvokeBoth<EntityChange>(nameof(SaveEntityChangesImpl), () => [batch]);
 
   public override async Task<List<EntityChange>> GetEntityChanges(CoreEntityTypeName coretype, DateTime after) {
     var (result1, result2) = (await repo1.GetEntityChanges(coretype, after), await repo2.GetEntityChanges(coretype, after));
@@ -78,7 +66,12 @@ public class ComparingCtlRepository(AbstractCtlRepository repo1, AbstractCtlRepo
     await repo2.DisposeAsync();
   }
   
-  private async Task<T> Invoke<T>(AbstractCtlRepository repo, string method, object[] args, Type? generictype = null) {
+  private async Task<List<T>> InvokeBoth<T>(string method, Func<object[]> args, Type? generictype = null) {
+    var (result1, result2) = (await Invoke<List<T>>(repo1, method, args(), generictype), await Invoke<List<T>>(repo2, method, args(), generictype));
+    return ValidateAndReturn(result1, result2);
+  }
+
+  private static async Task<T> Invoke<T>(AbstractCtlRepository repo, string method, object[] args, Type? generictype) {
     var m = repo.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new Exception($"method [{method}] not found on [{repo.GetType().Name}]");
     if (generictype is not null) m = m.MakeGenericMethod(generictype);
     return await (Task<T>) (m.Invoke(repo, args) ?? throw new Exception($"method [{method}] on [{repo.GetType().Name}] returned null"));

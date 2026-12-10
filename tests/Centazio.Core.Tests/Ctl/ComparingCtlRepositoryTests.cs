@@ -5,13 +5,12 @@ namespace Centazio.Core.Tests.Ctl;
 public class ComparingCtlRepositoryTests {
 
   private FakeTimeProvider clock = null!;
-  private TestingInMemoryBaseCtlRepository repo1 = null!;
-  private TestingInMemoryBaseCtlRepository repo2 = null!;
+  private TestingInMemoryBaseCtlRepository repo1 = null!, repo2 = null!;
   private ComparingCtlRepository ctl = null!;
 
   [SetUp] public void SetUp() {
     clock = F.Clock();
-    (repo1, repo2) = (new TestingInMemoryBaseCtlRepository(clock), new TestingInMemoryBaseCtlRepository(clock));
+    (repo1, repo2) = (F.CtlRepo(clock), F.CtlRepo(clock));
     ctl = new ComparingCtlRepository(repo1, repo2, clock);
   }
 
@@ -46,11 +45,9 @@ public class ComparingCtlRepositoryTests {
     Assert.ThrowsAsync<Exception>(() => ctl.GetEntityChanges(C.System1Name, C.SystemEntityName, DateTime.MinValue));
   }
 
-  private Map.Created NewMap() {
-    var core = F.NewCoreEntity("first", "last", clock.UtcNow(), C.CoreE1Id1);
-    return Map.Create(C.System1Name, core.CoreEntity, clock.UtcNow()).SuccessCreate(C.Sys1Id1, new("checksum"));
-  }
+  private ICoreEntity NewCore() => F.NewCoreEntity("first", "last", clock.UtcNow(), C.CoreE1Id1).CoreEntity;
 
-  private EntityChange NewChange() =>
-      EntityChange.Create(C.CoreEntityName, C.CoreE1Id1, C.System1Name, C.SystemEntityName, C.Sys1Id1, null, F.NewCoreEntity("first", "last", clock.UtcNow(), C.CoreE1Id1).CoreEntity, clock.Tick());
+  private Map.Created NewMap() => Map.Create(C.System1Name, NewCore(), clock.UtcNow()).SuccessCreate(C.Sys1Id1, new("checksum"));
+
+  private EntityChange NewChange() => EntityChange.Create(C.CoreEntityName, C.CoreE1Id1, C.System1Name, C.SystemEntityName, C.Sys1Id1, null, NewCore(), clock.Tick());
 }
